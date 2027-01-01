@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"maps"
 	"math"
 	"net/http"
@@ -1003,6 +1004,7 @@ func (p *sabrPlan) executeSABRRequestLocked(ctx context.Context, playerTimeMs in
 
 	tryReload := func(rejected bool) (bool, error) {
 		if p.src.OnReload == nil || reloads >= sabrMaxReloadsCall || p.reloadCount >= sabrMaxReloadsPlan {
+			log.Printf("SABR-DIAG reload skipped: callback=%t call=%d plan=%d", p.src.OnReload != nil, reloads, p.reloadCount)
 			return false, nil
 		}
 		reloads++
@@ -1014,6 +1016,7 @@ func (p *sabrPlan) executeSABRRequestLocked(ctx context.Context, playerTimeMs in
 		if reloaded.StreamingURL == "" {
 			return false, nil
 		}
+		log.Printf("SABR-DIAG reload=%d changedURL=%t changedConfig=%t client=%d", p.reloadCount, reloaded.StreamingURL != p.sabrURL, !bytes.Equal(reloaded.UstreamerConfig, p.ustreamerCfg), reloaded.ClientNameID)
 		p.applyReloadLocked(reloaded)
 		clear(seenRedirects)
 		redirects = 0
@@ -1135,6 +1138,9 @@ func (p *sabrPlan) executeSABRRequestLocked(ctx context.Context, playerTimeMs in
 				continue
 			}
 			return nil, rerr
+		}
+		if len(p.video.initData) == 0 || parsed.reloadToken != "" {
+			log.Printf("SABR-DIAG http=%d bytes=%d client=%d segments=%d protection=%d reload=%t tokenPresent=%t redirect=%t backoffMs=%d", resp.StatusCode, body.n, p.src.ClientNameID, len(parsed.segments), parsed.protectionState, parsed.reloadToken != "", parsed.reloadToken != "" && parsed.reloadToken != "reload", parsed.redirectURL != "", parsed.backoffMs)
 		}
 		if dt := time.Since(t0).Seconds(); dt > 0.01 && body.n > 65536 {
 			bps := int64(float64(body.n*8) / dt)

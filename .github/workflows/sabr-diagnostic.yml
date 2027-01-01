@@ -1,0 +1,29 @@
+name: Windows SABR diagnostics
+on:
+  push:
+    branches: [sabr-diagnostic]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Build Windows x64
+        run: |
+          go tool mygo build -platform windows/amd64 -skip-installer -o build-stage1
+          cd build-stage1/windows-amd64
+          sha256sum MyDouyin.exe > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MyDouyin-0.3.47-Windows-x64-SABR-diagnostic
+          path: |
+            build-stage1/windows-amd64/MyDouyin.exe
+            build-stage1/windows-amd64/SHA256SUMS
+          if-no-files-found: error
